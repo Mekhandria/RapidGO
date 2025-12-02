@@ -1,35 +1,29 @@
-// backend/app.js
+// backend/app.js (VERSION CORRECTE)
 
-require('dotenv').config(); // Charge les variables d'environnement du fichier .env
+require('dotenv').config(); 
 const express = require('express');
-const cors = require('cors'); // Pour permettre à React de communiquer avec le backend
+const cors = require('cors'); 
 const app = express();
-const port = process.env.PORT || 5000; // Définit le port, par défaut 5000
+const port = process.env.PORT || 5000; 
 
 // --- Importation des Routes ---
 const clientRoutes = require('./src/routes/clients.routes');
-// Les autres routes (Colis et Livreurs) seront ajoutées ici :
-// const colisRoutes = require('./src/routes/colis.routes');
-// const livreurRoutes = require('./src/routes/livreurs.routes');
+const livreurRoutes = require('./src/routes/livreurs.routes'); // ACTIVER CETTE LIGNE
+const colisRoutes = require('./src/routes/colis.routes');       // ACTIVER CETTE LIGNE
 
 
 // --- Middlewares Essentiels ---
-
-// 1. CORS : Permet aux requêtes provenant du frontend (ex: http://localhost:3000) d'accéder au backend
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000', // À adapter à l'URL de ton application React
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000', 
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
 }));
-
-// 2. Body Parser : Permet de lire les données JSON envoyées dans le corps des requêtes POST/PUT
 app.use(express.json()); 
 app.use(express.urlencoded({ extended: true }));
 
 
 // --- Routes Principales ---
 
-// Route de base (Test de santé de l'API)
 app.get('/', (req, res) => {
     res.status(200).json({ 
         message: 'Bienvenue sur l\'API de l\'Agence de Livraison!',
@@ -37,10 +31,10 @@ app.get('/', (req, res) => {
     });
 });
 
-// Enregistrement des routes spécifiques aux entités
+// Enregistrement de toutes les routes spécifiques aux entités
 app.use('/api/clients', clientRoutes);
-// app.use('/api/colis', colisRoutes);
-// app.use('/api/livreurs', livreurRoutes);
+app.use('/api/livreurs', livreurRoutes); // ACTIVER CETTE LIGNE
+app.use('/api/colis', colisRoutes);     // ACTIVER CETTE LIGNE
 
 
 // --- Démarrage du Serveur ---
