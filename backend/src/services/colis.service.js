@@ -19,9 +19,9 @@ const VALID_COLIS_STATUTS = [
  * Valide les données minimales pour un colis et simule le calcul du prix.
  */
 async function calculateAndValidateColisData(colisData) {
-    const { nom, client_id, lieu_livraison, numero_recepteur, type } = colisData;
+    const { nom, client_id, dest_adresse, dest_numero_recepteur, type } = colisData;
 
-    if (!nom || !client_id || !lieu_livraison || !numero_recepteur || !type) {
+    if (!nom || !client_id || !dest_adresse || !dest_numero_recepteur || !type) {
         throw new Error("Nom, Client ID, Lieu de livraison, Numéro du récepteur et Type sont obligatoires.");
     }
     

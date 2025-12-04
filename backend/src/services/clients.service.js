@@ -7,12 +7,12 @@ const clientModel = require('../models/clients.model');
 /**
  * Valide les données minimales pour la création d'un client.
  */
-function validateClientData({ nom, contact }) {
+function validateClientData({ nom, telephone }) {
     if (!nom || nom.length < 3) {
         throw new Error("Le nom du client est obligatoire et doit contenir au moins 3 caractères.");
     }
-    if (!contact || contact.length < 8) {
-        throw new Error("Le contact (numéro) est obligatoire.");
+    if (!telephone || telephone.length < 8) {
+        throw new Error("Le téléphone (numéro) est obligatoire.");
     }
     // D'autres validations peuvent être ajoutées ici (format email, format téléphone, etc.)
 }
@@ -49,8 +49,8 @@ async function createNewClient(clientData) {
     // 1. Validation des données
     validateClientData(clientData);
 
-    // 2. Logique métier avant l'enregistrement (ex: vérifier unicité du contact)
-    // C'est ici qu'on pourrait vérifier si le contact existe déjà dans la BDD
+    // 2. Logique métier avant l'enregistrement (ex: vérifier unicité du téléphone)
+    // C'est ici qu'on pourrait vérifier si le téléphone existe déjà dans la BDD
     
     // 3. Appel au modèle pour l'enregistrement
     const newClient = await clientModel.createClient(clientData);
