@@ -57,3 +57,4 @@ out/
 *.pid
 *.seed
 *.tgz
+base.sql
