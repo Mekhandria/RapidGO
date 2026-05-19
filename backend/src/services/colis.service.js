@@ -1,85 +1,111 @@
-// backend/src/services/colis.service.js
-
 const colisModel = require('../models/colis.model');
-const clientModel = require('../models/clients.model'); 
+const clientModel = require('../models/clients.model');
 const livreurModel = require('../models/livreurs.model');
 
-// Tous les statuts possibles pour un colis
 const VALID_COLIS_STATUTS = [
-    'En attente', 
-    'En cours de livraison', 
-    'Livré', 
-    'Retourné', 
+    'En attente',
+    'En cours de livraison',
+    'Livré',
+    'Retourné',
     'Annulé',
     'Pris en charge',
     'Impossible à livrer'
 ];
 
-/**
- * Valide les données minimales pour un colis et simule le calcul du prix.
- */
-async function calculateAndValidateColisData(colisData) {
-    const { nom, client_id, dest_adresse, dest_numero_recepteur, type } = colisData;
+function normalizeStatut(statut) {
+    const aliases = {
+        Livre: 'Livré',
+        Retourne: 'Retourné',
+        Annule: 'Annulé',
+        'Impossible a livrer': 'Impossible à livrer'
+    };
 
-    if (!nom || !client_id || !dest_adresse || !dest_numero_recepteur || !type) {
-        throw new Error("Nom, Client ID, Lieu de livraison, Numéro du récepteur et Type sont obligatoires.");
+    return aliases[statut] || statut;
+}
+
+function generateTrackingCode() {
+    return `RG-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+}
+
+async function calculateAndValidateColisData(colisData) {
+    const {
+        nom,
+        client_id,
+        lieu_depart,
+        dest_nom,
+        lieu_livraison,
+        numero_recepteur,
+        type,
+        destinataire_id
+    } = colisData;
+
+    if (!nom || !client_id || !type || !lieu_depart || !dest_nom || !lieu_livraison) {
+        throw new Error('Nom, client, type, depart, destinataire et lieu de livraison sont obligatoires.');
     }
-    
-    // Vérifier l'existence du client
+
     const client = await clientModel.findClientById(client_id);
     if (!client) {
-        throw new Error(`Client avec l'ID ${client_id} n'existe pas.`);
+        throw new Error(`Client expediteur avec l'ID ${client_id} introuvable.`);
     }
 
-    // SIMULATION de calcul de prix (logique métier)
-    let prix_base = 5; 
-    if (type.toLowerCase().includes('fragile')) prix_base += 5;
-    if (type.toLowerCase().includes('grand')) prix_base += 10;
-    
-    colisData.prix_livraison = prix_base;
+    if (!numero_recepteur && destinataire_id) {
+        const destinataire = await clientModel.findClientById(destinataire_id);
+        if (!destinataire) {
+            throw new Error(`Destinataire avec l'ID ${destinataire_id} introuvable.`);
+        }
+        colisData.numero_recepteur = destinataire.contact;
+        colisData.dest_nom = colisData.dest_nom || destinataire.nom;
+    } else if (!numero_recepteur) {
+        throw new Error('Numero du recepteur obligatoire.');
+    }
+
+    let prix = 5;
+    const lowerType = type.toLowerCase();
+    if (lowerType.includes('fragile')) prix += 5;
+    if (lowerType.includes('moyen')) prix += 5;
+    if (lowerType.includes('grand')) prix += 10;
+
+    colisData.code_suivi = colisData.code_suivi || generateTrackingCode();
+    colisData.prix_livraison = prix;
 }
 
 async function createNewColis(colisData) {
-    await calculateAndValidateColisData(colisData); // Vérifie et ajoute le prix
+    await calculateAndValidateColisData(colisData);
     return colisModel.createColis(colisData);
 }
 
 async function assignerLivreurToColis(colis_id, livreur_id) {
-    // 1. Vérifier si le colis existe
-    const colis = await colisModel.findColisById(colis_id); // Assumons que cette fonction existe ou utilisez findAllColis[0]
+    const colis = await colisModel.findColisById(colis_id);
     if (!colis) {
-        throw new Error(`Colis avec l'ID ${colis_id} non trouvé.`);
+        throw new Error(`Colis avec l'ID ${colis_id} non trouve.`);
     }
 
-    // 2. Vérifier si le livreur existe et est disponible
     const livreur = await livreurModel.findLivreurById(livreur_id);
     if (!livreur || livreur.statut !== 'disponible') {
-        throw new Error(`Livreur avec l'ID ${livreur_id} non trouvé ou non disponible.`);
+        throw new Error(`Livreur avec l'ID ${livreur_id} non trouve ou non disponible.`);
     }
 
-    // 3. Assigner le colis
     const updatedColis = await colisModel.assignerLivreur(colis_id, livreur_id);
+    await livreurModel.updateLivreurStatut(livreur_id, 'en mission');
 
-    // 4. Mettre à jour le statut du livreur (logique métier)
-    await livreurModel.updateLivreurStatut(livreur_id, 'en mission'); 
-    
     return updatedColis;
 }
 
 async function updateStatutColis(colis_id, nouveauStatut) {
-    if (!VALID_COLIS_STATUTS.includes(nouveauStatut)) {
-        throw new Error(`Statut invalide. Statuts acceptés: ${VALID_COLIS_STATUTS.join(', ')}.`);
+    const statut = normalizeStatut(nouveauStatut);
+
+    if (!VALID_COLIS_STATUTS.includes(statut)) {
+        throw new Error(`Statut invalide. Statuts acceptes: ${VALID_COLIS_STATUTS.join(', ')}.`);
     }
-    
-    // Logique métier : si le statut devient 'Livré' ou 'Annulé', le livreur redevient 'disponible'
-    if (nouveauStatut === 'Livré' || nouveauStatut === 'Retourné' || nouveauStatut === 'Annulé') {
-        const colis = await colisModel.findColisById(colis_id); // Récupérer le colis pour avoir le livreur_id
+
+    if (['Livré', 'Retourné', 'Annulé'].includes(statut)) {
+        const colis = await colisModel.findColisById(colis_id);
         if (colis && colis.livreur_id) {
             await livreurModel.updateLivreurStatut(colis.livreur_id, 'disponible');
         }
     }
 
-    return colisModel.updateColisStatut(colis_id, nouveauStatut);
+    return colisModel.updateColisStatut(colis_id, statut);
 }
 
 module.exports = {

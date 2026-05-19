@@ -1,46 +1,40 @@
-// backend/src/controllers/livreurs.controller.js
-
 const livreurService = require('../services/livreurs.service');
+
+const isNotFound = (error) => error.message.includes('non trouve') || error.message.includes('non trouv');
+const isValidation = (error) => error.message.includes('obligatoire') || error.message.includes('invalide');
 
 async function getAllLivreurs(req, res) {
     try {
-        const livreurs = await livreurService.retrieveAllLivreurs();
-        res.status(200).json(livreurs);
+        res.status(200).json(await livreurService.retrieveAllLivreurs());
     } catch (error) {
-        console.error("Erreur getAllLivreurs:", error.message);
-        res.status(500).json({ message: "Erreur interne du serveur lors de la récupération des livreurs." });
+        console.error('Erreur getAllLivreurs:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
 async function createLivreur(req, res) {
     try {
-        const newLivreur = await livreurService.createNewLivreur(req.body);
-        res.status(201).json(newLivreur);
+        res.status(201).json(await livreurService.createNewLivreur(req.body));
     } catch (error) {
-        if (error.message.includes("obligatoires")) {
-            return res.status(400).json({ message: error.message });
-        }
-        console.error("Erreur createLivreur:", error.message);
-        res.status(500).json({ message: "Erreur interne du serveur lors de la création du livreur." });
+        if (isValidation(error)) return res.status(400).json({ message: error.message });
+        console.error('Erreur createLivreur:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
 async function updateLivreur(req, res) {
-    const livreurId = parseInt(req.params.id);
-    if (isNaN(livreurId)) return res.status(400).json({ message: "ID invalide." });
+    const livreurId = Number(req.params.id);
+    if (Number.isNaN(livreurId)) {
+        return res.status(400).json({ message: 'ID livreur invalide.' });
+    }
 
     try {
-        const updatedLivreur = await livreurService.updateExistingLivreur(livreurId, req.body);
-        res.status(200).json(updatedLivreur);
+        res.status(200).json(await livreurService.updateExistingLivreur(livreurId, req.body));
     } catch (error) {
-        if (error.message.includes("non trouvé")) {
-            return res.status(404).json({ message: error.message });
-        }
-        if (error.message.includes("invalide") || error.message.includes("obligatoires")) {
-            return res.status(400).json({ message: error.message });
-        }
-        console.error("Erreur updateLivreur:", error.message);
-        res.status(500).json({ message: "Erreur interne du serveur lors de la mise à jour." });
+        if (isNotFound(error)) return res.status(404).json({ message: error.message });
+        if (isValidation(error)) return res.status(400).json({ message: error.message });
+        console.error('Erreur updateLivreur:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 

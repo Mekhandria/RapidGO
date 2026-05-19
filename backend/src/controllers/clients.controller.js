@@ -1,109 +1,71 @@
-// backend/src/controllers/clients.controller.js
-
 const clientService = require('../services/clients.service');
 
-// --- Fonctions de Contrôleur (Gestion HTTP) ---
+const isNotFound = (error) => error.message.includes('non trouve') || error.message.includes('introuvable');
+const isValidation = (error) => error.message.includes('obligatoire') || error.message.includes('caracteres');
 
-/**
- * [GET /api/clients] : Récupère tous les clients.
- */
 async function getAllClients(req, res) {
     try {
-        const clients = await clientService.retrieveAllClients();
-        res.status(200).json(clients);
+        res.status(200).json(await clientService.retrieveAllClients());
     } catch (error) {
-        console.error("Erreur lors de la récupération des clients:", error.message);
-        res.status(500).json({ message: "Erreur interne du serveur lors de la récupération des clients." });
+        console.error('Erreur getAllClients:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
-/**
- * [GET /api/clients/:id] : Récupère un client par ID.
- */
 async function getClientById(req, res) {
-    const clientId = parseInt(req.params.id);
-    if (isNaN(clientId)) {
-        return res.status(400).json({ message: "L'ID du client doit être un nombre valide." });
+    const clientId = Number(req.params.id);
+    if (Number.isNaN(clientId)) {
+        return res.status(400).json({ message: 'ID client invalide.' });
     }
-    
+
     try {
-        const client = await clientService.retrieveClientById(clientId);
-        res.status(200).json(client);
+        res.status(200).json(await clientService.retrieveClientById(clientId));
     } catch (error) {
-        // Le service renvoie une erreur si non trouvé
-        if (error.message.includes("non trouvé")) {
-            return res.status(404).json({ message: error.message });
-        }
-        console.error(`Erreur lors de la récupération du client ${clientId}:`, error.message);
-        res.status(500).json({ message: "Erreur interne du serveur." });
+        if (isNotFound(error)) return res.status(404).json({ message: error.message });
+        console.error('Erreur getClientById:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
-/**
- * [POST /api/clients] : Crée un nouveau client.
- */
 async function createClient(req, res) {
-    const clientData = req.body;
     try {
-        const newClient = await clientService.createNewClient(clientData);
-        // Statut 201 est utilisé pour une nouvelle ressource créée avec succès
-        res.status(201).json(newClient); 
+        res.status(201).json(await clientService.createNewClient(req.body));
     } catch (error) {
-        // Le service renvoie une erreur de validation (400)
-        if (error.message.includes("obligatoire")) {
-            return res.status(400).json({ message: error.message });
-        }
-        console.error("Erreur lors de la création du client:", error.message);
-        res.status(500).json({ message: "Erreur interne du serveur lors de la création." });
+        if (isValidation(error)) return res.status(400).json({ message: error.message });
+        console.error('Erreur createClient:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
-/**
- * [PUT /api/clients/:id] : Met à jour un client existant.
- */
 async function updateClient(req, res) {
-    const clientId = parseInt(req.params.id);
-    const clientData = req.body;
-
-    if (isNaN(clientId)) {
-        return res.status(400).json({ message: "L'ID du client doit être un nombre valide." });
+    const clientId = Number(req.params.id);
+    if (Number.isNaN(clientId)) {
+        return res.status(400).json({ message: 'ID client invalide.' });
     }
 
     try {
-        const updatedClient = await clientService.updateExistingClient(clientId, clientData);
-        res.status(200).json(updatedClient);
+        res.status(200).json(await clientService.updateExistingClient(clientId, req.body));
     } catch (error) {
-        if (error.message.includes("non trouvé")) {
-            return res.status(404).json({ message: error.message });
-        }
-        if (error.message.includes("obligatoire")) {
-            return res.status(400).json({ message: error.message });
-        }
-        console.error(`Erreur lors de la mise à jour du client ${clientId}:`, error.message);
-        res.status(500).json({ message: "Erreur interne du serveur." });
+        if (isNotFound(error)) return res.status(404).json({ message: error.message });
+        if (isValidation(error)) return res.status(400).json({ message: error.message });
+        console.error('Erreur updateClient:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
-/**
- * [DELETE /api/clients/:id] : Désactive un client.
- */
 async function deleteClient(req, res) {
-    const clientId = parseInt(req.params.id);
-
-    if (isNaN(clientId)) {
-        return res.status(400).json({ message: "L'ID du client doit être un nombre valide." });
+    const clientId = Number(req.params.id);
+    if (Number.isNaN(clientId)) {
+        return res.status(400).json({ message: 'ID client invalide.' });
     }
 
     try {
         await clientService.deactivateClient(clientId);
-        // Statut 204 No Content pour une suppression réussie sans corps de réponse
-        res.status(204).send(); 
+        res.status(204).send();
     } catch (error) {
-        if (error.message.includes("non trouvé")) {
-            return res.status(404).json({ message: error.message });
-        }
-        console.error(`Erreur lors de la désactivation du client ${clientId}:`, error.message);
-        res.status(500).json({ message: "Erreur interne du serveur." });
+        if (isNotFound(error)) return res.status(404).json({ message: error.message });
+        console.error('Erreur deleteClient:', error.message);
+        res.status(500).json({ message: 'Erreur interne du serveur.' });
     }
 }
 
