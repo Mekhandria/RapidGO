@@ -1,13 +1,18 @@
-// backend/src/services/livreurs.service.js
-
 const livreurModel = require('../models/livreurs.model');
 
-// Les statuts valides pour un livreur
 const VALID_STATUTS = ['disponible', 'en mission', 'pause', 'indisponible'];
 
 function validateLivreurData({ nom, contact, zone }) {
-    if (!nom || nom.length < 3 || !contact || contact.length < 8 || !zone) {
-        throw new Error("Le nom, contact et la zone du livreur sont obligatoires.");
+    if (!nom || nom.trim().length < 3) {
+        throw new Error('Le nom du livreur est obligatoire.');
+    }
+
+    if (!contact || contact.trim().length < 8) {
+        throw new Error('Le contact du livreur est obligatoire.');
+    }
+
+    if (!zone || zone.trim().length < 2) {
+        throw new Error('La zone du livreur est obligatoire.');
     }
 }
 
@@ -23,23 +28,20 @@ async function createNewLivreur(livreurData) {
 async function updateExistingLivreur(id, livreurData) {
     const existingLivreur = await livreurModel.findLivreurById(id);
     if (!existingLivreur) {
-        throw new Error(`Livreur avec l'ID ${id} non trouvé.`);
+        throw new Error(`Livreur avec l'ID ${id} non trouve.`);
     }
 
     validateLivreurData(livreurData);
-    
-    // Validation spécifique du statut si présent
+
     if (livreurData.statut && !VALID_STATUTS.includes(livreurData.statut)) {
-        throw new Error(`Statut invalide. Statuts acceptés: ${VALID_STATUTS.join(', ')}.`);
+        throw new Error(`Statut invalide. Statuts acceptes: ${VALID_STATUTS.join(', ')}.`);
     }
 
     return livreurModel.updateLivreur(id, livreurData);
 }
 
-
 module.exports = {
     retrieveAllLivreurs,
     createNewLivreur,
     updateExistingLivreur
-    // Pas besoin de fonction DELETE, on peut juste changer le statut à 'indisponible'
 };
