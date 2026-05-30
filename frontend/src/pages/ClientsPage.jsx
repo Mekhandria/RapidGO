@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Edit3, Plus, RotateCw, Trash2, X } from 'lucide-react';
 
 import Alert from '../components/Alert.jsx';
@@ -95,6 +95,17 @@ const ClientsPage = () => {
     const [alert, setAlert] = useState(null);
     const [editingClient, setEditingClient] = useState(null);
     const [showForm, setShowForm] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+
+    const filteredClients = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase();
+        if (!query) return clients;
+
+        return clients.filter((client) => (
+            String(client.id).includes(query) ||
+            client.nom?.toLowerCase().includes(query)
+        ));
+    }, [clients, searchTerm]);
 
     const loadClients = async () => {
         setLoading(true);
@@ -161,11 +172,20 @@ const ClientsPage = () => {
             <section className="table-card">
                 <div className="card-header">
                     <h2>Liste des clients</h2>
-                    <span className="badge neutral">{clients.length} total</span>
+                    <div className="toolbar">
+                        <input
+                            className="search-input"
+                            type="search"
+                            placeholder="Recherche ID ou nom"
+                            value={searchTerm}
+                            onChange={(event) => setSearchTerm(event.target.value)}
+                        />
+                        <span className="badge neutral">{filteredClients.length}/{clients.length} total</span>
+                    </div>
                 </div>
                 {loading ? (
                     <LoadingIndicator />
-                ) : clients.length === 0 ? (
+                ) : filteredClients.length === 0 ? (
                     <div className="empty-state">Aucun client trouve.</div>
                 ) : (
                     <div className="table-wrap">
@@ -182,7 +202,7 @@ const ClientsPage = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {clients.map((client) => (
+                                {filteredClients.map((client) => (
                                     <tr key={client.id}>
                                         <td>
                                             <div className="cell-main">{client.nom}</div>

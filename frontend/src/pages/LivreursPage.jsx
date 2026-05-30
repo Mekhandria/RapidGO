@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Edit3, Plus, RotateCw, X } from 'lucide-react';
 
 import Alert from '../components/Alert.jsx';
@@ -95,6 +95,17 @@ const LivreursPage = () => {
     const [alert, setAlert] = useState(null);
     const [editingLivreur, setEditingLivreur] = useState(null);
     const [showForm, setShowForm] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+
+    const filteredLivreurs = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase();
+        if (!query) return livreurs;
+
+        return livreurs.filter((livreur) => (
+            String(livreur.id).includes(query) ||
+            livreur.nom?.toLowerCase().includes(query)
+        ));
+    }, [livreurs, searchTerm]);
 
     const loadLivreurs = async () => {
         setLoading(true);
@@ -144,11 +155,20 @@ const LivreursPage = () => {
             <section className="table-card">
                 <div className="card-header">
                     <h2>Liste des livreurs</h2>
-                    <span className="badge neutral">{livreurs.length} total</span>
+                    <div className="toolbar">
+                        <input
+                            className="search-input"
+                            type="search"
+                            placeholder="Recherche ID ou nom"
+                            value={searchTerm}
+                            onChange={(event) => setSearchTerm(event.target.value)}
+                        />
+                        <span className="badge neutral">{filteredLivreurs.length}/{livreurs.length} total</span>
+                    </div>
                 </div>
                 {loading ? (
                     <LoadingIndicator />
-                ) : livreurs.length === 0 ? (
+                ) : filteredLivreurs.length === 0 ? (
                     <div className="empty-state">Aucun livreur trouve.</div>
                 ) : (
                     <div className="table-wrap">
@@ -163,7 +183,7 @@ const LivreursPage = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {livreurs.map((livreur) => (
+                                {filteredLivreurs.map((livreur) => (
                                     <tr key={livreur.id}>
                                         <td>
                                             <div className="cell-main">{livreur.nom}</div>

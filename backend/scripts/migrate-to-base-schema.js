@@ -10,6 +10,22 @@ const pool = new Pool({
     port: process.env.DB_PORT || 5432
 });
 
+const COLIS_STATUSES = [
+    'Commande reçue / En attente de préparation',
+    'En cours de préparation',
+    "Prêt pour l'expédition / Étiquette créée",
+    'Expédié / Récupéré par le transporteur',
+    'En transit / Acheminement en cours',
+    "Arrivé à l'agence locale",
+    'En cours de livraison / En tournée',
+    'Disponible au point relais / Consigne',
+    'Livré'
+];
+
+function sqlString(value) {
+    return `'${value.replace(/'/g, "''")}'`;
+}
+
 async function columnExists(client, tableName, columnName) {
     const result = await client.query(
         `SELECT 1
@@ -82,6 +98,29 @@ async function run() {
         await client.query('ALTER TABLE colis ALTER COLUMN code_suivi DROP NOT NULL');
         await client.query("ALTER TABLE colis ALTER COLUMN code_suivi SET DEFAULT ('RG-' || upper(substr(md5(random()::text), 1, 8)))");
         await client.query('ALTER TABLE colis ALTER COLUMN dest_nom DROP NOT NULL');
+        await client.query(`
+            UPDATE colis
+            SET statut = CASE statut
+                WHEN 'En attente' THEN 'Commande reçue / En attente de préparation'
+                WHEN 'Pris en charge' THEN 'Expédié / Récupéré par le transporteur'
+                WHEN 'En cours de livraison' THEN 'En cours de livraison / En tournée'
+                WHEN 'Livre' THEN 'Livré'
+                WHEN 'LivrÃ©' THEN 'Livré'
+                WHEN 'Livr‚' THEN 'Livré'
+                ELSE statut
+            END;
+        `);
+        await client.query(`
+            UPDATE colis
+            SET statut = 'Commande reçue / En attente de préparation'
+            WHERE statut NOT IN (${COLIS_STATUSES.map(sqlString).join(', ')});
+        `);
+        await client.query('ALTER TABLE colis DROP CONSTRAINT IF EXISTS colis_statut_check');
+        await client.query(`
+            ALTER TABLE colis
+            ADD CONSTRAINT colis_statut_check
+            CHECK (statut IN (${COLIS_STATUSES.map(sqlString).join(', ')}));
+        `);
 
         await resetSequence(client, 'clients', 'clients_id_seq');
         await resetSequence(client, 'colis', 'colis_id_seq');

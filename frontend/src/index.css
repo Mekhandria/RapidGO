@@ -157,6 +157,16 @@ button {
     align-items: center;
 }
 
+.search-input {
+    min-height: 38px;
+    width: min(260px, 100%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 8px 11px;
+    background: #fff;
+    color: var(--ink);
+}
+
 .button {
     border: 1px solid transparent;
     border-radius: var(--radius);
@@ -258,6 +268,12 @@ button {
 
 .card-body {
     padding: 18px;
+}
+
+.chart-body {
+    width: 100%;
+    min-width: 0;
+    min-height: 340px;
 }
 
 .activity-list,

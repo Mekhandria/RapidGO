@@ -77,6 +77,7 @@ export const getDashboardData = async () => {
 };
 
 export const createColis = (data) => create('colis', data);
+export const updateColis = (id, data) => update('colis', id, data);
 
 export const assignLivreur = async (colisId, livreurId) => {
     try {

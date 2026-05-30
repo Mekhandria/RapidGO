@@ -1,0 +1,23 @@
+-------
+COLIS
+-------
+fonction effacer dans livreur et colis
+si colis livree desactiver modification status mais ajoute une confiramtion avec js alert
+ajout du prix manuellement
+prix de colis augmente selon le poids
+
+--------
+LIVREUR
+--------
+ajout moyen de transport dans livrerur 
+nombre de colis emporte par livreur ainsi que l'ID du colis
+
+-------
+CLIENT
+-------
+
+
+
+
+amelioration future 
+payment par mobile money
