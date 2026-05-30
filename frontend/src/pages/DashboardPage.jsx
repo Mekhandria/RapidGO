@@ -6,13 +6,15 @@ import LoadingIndicator from '../components/LoadingIndicator.jsx';
 import { getDashboardData } from '../services/api.js';
 
 const chartColors = {
-    'En attente': '#64748b',
-    'Pris en charge': '#2563eb',
-    'En cours de livraison': '#d97706',
-    'Livré': '#059669',
-    'Retourné': '#7c3aed',
-    'Annulé': '#dc2626',
-    'Impossible à livrer': '#be123c'
+    'Commande reçue / En attente de préparation': '#64748b',
+    'En cours de préparation': '#d97706',
+    "Prêt pour l'expédition / Étiquette créée": '#2563eb',
+    'Expédié / Récupéré par le transporteur': '#0f766e',
+    'En transit / Acheminement en cours': '#7c3aed',
+    "Arrivé à l'agence locale": '#0891b2',
+    'En cours de livraison / En tournée': '#ea580c',
+    'Disponible au point relais / Consigne': '#475569',
+    'Livré': '#059669'
 };
 
 const formatDate = (value) => {
@@ -53,7 +55,7 @@ const DashboardPage = () => {
         return {
             totalColis: data.colis.length,
             delivered: statusCounts['Livré'] || 0,
-            active: (statusCounts['En cours de livraison'] || 0) + (statusCounts['Pris en charge'] || 0),
+            active: (statusCounts['En transit / Acheminement en cours'] || 0) + (statusCounts['En cours de livraison / En tournée'] || 0),
             availableLivreurs: data.livreurs.filter((livreur) => livreur.statut === 'disponible').length,
             activeClients: data.clients.filter((client) => client.statut === 'actif').length,
             chartData: Object.entries(statusCounts).map(([name, value]) => ({
@@ -106,13 +108,13 @@ const DashboardPage = () => {
                         <h2>Repartition des statuts</h2>
                         <span className="badge neutral">{stats.activeClients} clients actifs</span>
                     </div>
-                    <div className="card-body" style={{ height: 340 }}>
+                    <div className="card-body chart-body">
                         {stats.chartData.length === 0 ? (
                             <div className="empty-state">Aucune donnee a afficher.</div>
                         ) : (
-                            <ResponsiveContainer width="100%" height="100%">
+                            <ResponsiveContainer width="100%" height={320} minWidth={0}>
                                 <PieChart>
-                                    <Pie data={stats.chartData} dataKey="value" nameKey="name" outerRadius={105}>
+                                    <Pie data={stats.chartData} dataKey="value" nameKey="name" outerRadius={95}>
                                         {stats.chartData.map((entry) => (
                                             <Cell key={entry.name} fill={entry.color} />
                                         ))}

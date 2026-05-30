@@ -1,5 +1,12 @@
 const db = require('../config/db');
 
+const TRANSPORT_STATUSES = [
+    'Expédié / Récupéré par le transporteur',
+    'En transit / Acheminement en cours',
+    "Arrivé à l'agence locale",
+    'En cours de livraison / En tournée'
+];
+
 async function createColis({
     code_suivi,
     nom,
@@ -10,7 +17,8 @@ async function createColis({
     lieu_livraison,
     numero_recepteur,
     instructions,
-    prix_livraison
+    prix_livraison,
+    statut
 }) {
     const result = await db.query(`
         INSERT INTO colis (
@@ -26,7 +34,7 @@ async function createColis({
             prix_livraison,
             statut
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'En attente')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING *;
     `, [
         code_suivi,
@@ -38,7 +46,8 @@ async function createColis({
         lieu_livraison,
         numero_recepteur,
         instructions || null,
-        prix_livraison
+        prix_livraison,
+        statut || 'Commande reçue / En attente de préparation'
     ]);
     return result.rows[0];
 }
@@ -113,10 +122,53 @@ async function findColisByLivreurId(livreur_id) {
     const result = await db.query(`
         SELECT *
         FROM colis
-        WHERE livreur_id = $1 AND statut IN ('Pris en charge', 'En cours de livraison')
+        WHERE livreur_id = $1 AND statut = ANY($2)
         ORDER BY created_at DESC;
-    `, [livreur_id]);
+    `, [livreur_id, TRANSPORT_STATUSES]);
     return result.rows;
+}
+
+async function updateColis(id, {
+    code_suivi,
+    nom,
+    client_id,
+    type,
+    lieu_depart,
+    dest_nom,
+    lieu_livraison,
+    numero_recepteur,
+    instructions,
+    prix_livraison
+}) {
+    const result = await db.query(`
+        UPDATE colis
+        SET code_suivi = $1,
+            nom = $2,
+            client_id = $3,
+            type = $4,
+            lieu_depart = $5,
+            dest_nom = $6,
+            lieu_livraison = $7,
+            numero_recepteur = $8,
+            instructions = $9,
+            prix_livraison = $10,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = $11
+        RETURNING *;
+    `, [
+        code_suivi,
+        nom,
+        client_id,
+        type,
+        lieu_depart || null,
+        dest_nom,
+        lieu_livraison,
+        numero_recepteur,
+        instructions || null,
+        prix_livraison,
+        id
+    ]);
+    return result.rows[0];
 }
 
 async function updateColisStatut(id, statut) {
@@ -134,7 +186,7 @@ async function assignerLivreur(colis_id, livreur_id) {
     const result = await db.query(`
         UPDATE colis
         SET livreur_id = $1,
-            statut = 'En cours de livraison',
+            statut = 'En cours de livraison / En tournée',
             updated_at = CURRENT_TIMESTAMP
         WHERE id = $2
         RETURNING *;
@@ -148,6 +200,7 @@ module.exports = {
     findColisById,
     findColisByClientId,
     findColisByLivreurId,
+    updateColis,
     updateColisStatut,
     assignerLivreur
 };

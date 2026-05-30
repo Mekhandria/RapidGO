@@ -1,30 +1,33 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, RotateCw, Truck, X } from 'lucide-react';
+import { Edit3, Plus, RotateCw, Truck, X } from 'lucide-react';
 
 import Alert from '../components/Alert.jsx';
 import LoadingIndicator from '../components/LoadingIndicator.jsx';
-import { assignLivreur, createColis, getAll, updateColisStatus } from '../services/api.js';
+import { assignLivreur, createColis, getAll, updateColis, updateColisStatus } from '../services/api.js';
 
 const colisStatuses = [
-    'En attente',
-    'Pris en charge',
-    'En cours de livraison',
-    'Livré',
-    'Retourné',
-    'Annulé',
-    'Impossible à livrer'
+    'Commande reçue / En attente de préparation',
+    'En cours de préparation',
+    "Prêt pour l'expédition / Étiquette créée",
+    'Expédié / Récupéré par le transporteur',
+    'En transit / Acheminement en cours',
+    "Arrivé à l'agence locale",
+    'En cours de livraison / En tournée',
+    'Disponible au point relais / Consigne',
+    'Livré'
 ];
 
-const colisTypes = ['petit', 'moyen', 'grand', 'fragile', 'type_test'];
+const colisTypes = ['Colis < 5Kg', '5Kg < Colis <= 10Kg', 'Colis > 10Kg', 'Colis > 50'];
 
 const statusClass = (status) => {
     if (status === 'Livré') return 'success';
-    if (status === 'Annulé' || status === 'Impossible à livrer') return 'danger';
-    if (status === 'En cours de livraison' || status === 'Pris en charge') return 'warning';
+    if (status === 'Disponible au point relais / Consigne') return 'neutral';
+    if (status === 'Commande reçue / En attente de préparation' || status === 'En cours de préparation') return 'warning';
     return 'neutral';
 };
 
 const emptyColis = {
+    code_suivi: '',
     nom: '',
     client_id: '',
     destinataire_id: '',
@@ -36,10 +39,28 @@ const emptyColis = {
     instructions: ''
 };
 
-const ColisForm = ({ clients, onCancel, onSaved }) => {
-    const [form, setForm] = useState(emptyColis);
+const toFormValue = (colis) => {
+    if (!colis) return emptyColis;
+
+    return {
+        code_suivi: colis.code_suivi || '',
+        nom: colis.nom || '',
+        client_id: colis.client_id ? String(colis.client_id) : '',
+        destinataire_id: '',
+        type: colis.type || 'petit',
+        dest_nom: colis.dest_nom || '',
+        lieu_depart: colis.lieu_depart || '',
+        lieu_livraison: colis.lieu_livraison || '',
+        numero_recepteur: colis.numero_recepteur || '',
+        instructions: colis.instructions || ''
+    };
+};
+
+const ColisForm = ({ clients, colisToEdit, onCancel, onSaved }) => {
+    const [form, setForm] = useState(toFormValue(colisToEdit));
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const editing = Boolean(colisToEdit?.id);
 
     const activeClients = clients.filter((client) => client.statut === 'actif');
 
@@ -65,13 +86,20 @@ const ColisForm = ({ clients, onCancel, onSaved }) => {
         setSaving(true);
         setError('');
 
+        const payload = {
+            ...form,
+            client_id: Number(form.client_id),
+            destinataire_id: form.destinataire_id ? Number(form.destinataire_id) : undefined
+        };
+
         try {
-            await createColis({
-                ...form,
-                client_id: Number(form.client_id),
-                destinataire_id: form.destinataire_id ? Number(form.destinataire_id) : undefined
-            });
-            onSaved('Colis ajoute avec succes.');
+            if (editing) {
+                await updateColis(colisToEdit.id, payload);
+                onSaved('Colis modifie avec succes.');
+            } else {
+                await createColis(payload);
+                onSaved('Colis ajoute avec succes.');
+            }
         } catch (err) {
             setError(err.message);
         } finally {
@@ -86,6 +114,10 @@ const ColisForm = ({ clients, onCancel, onSaved }) => {
                 <div className="field">
                     <label htmlFor="nom">Nom du colis</label>
                     <input id="nom" name="nom" value={form.nom} onChange={onChange} required />
+                </div>
+                <div className="field">
+                    <label htmlFor="code_suivi">Code suivi</label>
+                    <input id="code_suivi" name="code_suivi" value={form.code_suivi} onChange={onChange} placeholder="Auto si vide" />
                 </div>
                 <div className="field">
                     <label htmlFor="type">Type</label>
@@ -148,12 +180,27 @@ const ColisPage = () => {
     const [loading, setLoading] = useState(true);
     const [alert, setAlert] = useState(null);
     const [showForm, setShowForm] = useState(false);
+    const [editingColis, setEditingColis] = useState(null);
     const [assigning, setAssigning] = useState({});
+    const [searchTerm, setSearchTerm] = useState('');
 
     const availableLivreurs = useMemo(
         () => livreurs.filter((livreur) => livreur.statut === 'disponible'),
         [livreurs]
     );
+
+    const filteredColis = useMemo(() => {
+        const query = searchTerm.trim().toLowerCase();
+        if (!query) return colis;
+
+        return colis.filter((item) => (
+            String(item.id).includes(query) ||
+            item.nom?.toLowerCase().includes(query) ||
+            item.code_suivi?.toLowerCase().includes(query) ||
+            item.dest_nom?.toLowerCase().includes(query) ||
+            item.client_nom?.toLowerCase().includes(query)
+        ));
+    }, [colis, searchTerm]);
 
     const loadData = async () => {
         setLoading(true);
@@ -177,9 +224,20 @@ const ColisPage = () => {
         loadData();
     }, []);
 
+    const openCreate = () => {
+        setEditingColis(null);
+        setShowForm(true);
+    };
+
+    const openEdit = (item) => {
+        setEditingColis(item);
+        setShowForm(true);
+    };
+
     const onSaved = (message) => {
         setAlert({ type: 'success', message });
         setShowForm(false);
+        setEditingColis(null);
         loadData();
     };
 
@@ -212,14 +270,14 @@ const ColisPage = () => {
             <div className="page-header">
                 <div>
                     <h1 className="page-title">Colis</h1>
-                    <p className="page-subtitle">Creation, assignation et suivi des livraisons selon le dump PostgreSQL fourni.</p>
+                    <p className="page-subtitle">Creation, modification, assignation et suivi des livraisons.</p>
                 </div>
                 <div className="toolbar">
                     <button className="button secondary" type="button" onClick={loadData}>
                         <RotateCw size={16} />
                         Actualiser
                     </button>
-                    <button className="button" type="button" onClick={() => setShowForm(true)}>
+                    <button className="button" type="button" onClick={openCreate}>
                         <Plus size={16} />
                         Nouveau colis
                     </button>
@@ -228,16 +286,32 @@ const ColisPage = () => {
 
             {alert && <Alert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
-            {showForm && <ColisForm clients={clients} onCancel={() => setShowForm(false)} onSaved={onSaved} />}
+            {showForm && (
+                <ColisForm
+                    clients={clients}
+                    colisToEdit={editingColis}
+                    onCancel={() => { setShowForm(false); setEditingColis(null); }}
+                    onSaved={onSaved}
+                />
+            )}
 
             <section className="table-card">
                 <div className="card-header">
                     <h2>Liste des colis</h2>
-                    <span className="badge neutral">{colis.length} total</span>
+                    <div className="toolbar">
+                        <input
+                            className="search-input"
+                            type="search"
+                            placeholder="Recherche ID ou nom"
+                            value={searchTerm}
+                            onChange={(event) => setSearchTerm(event.target.value)}
+                        />
+                        <span className="badge neutral">{filteredColis.length}/{colis.length} total</span>
+                    </div>
                 </div>
                 {loading ? (
                     <LoadingIndicator />
-                ) : colis.length === 0 ? (
+                ) : filteredColis.length === 0 ? (
                     <div className="empty-state">Aucun colis trouve.</div>
                 ) : (
                     <div className="table-wrap">
@@ -251,10 +325,11 @@ const ColisPage = () => {
                                     <th>Livreur</th>
                                     <th>Statut</th>
                                     <th>Prix</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {colis.map((item) => (
+                                {filteredColis.map((item) => (
                                     <tr key={item.id}>
                                         <td>
                                             <div className="cell-main">{item.code_suivi || `#${item.id}`}</div>
@@ -301,6 +376,13 @@ const ColisPage = () => {
                                         <td>
                                             <div className="cell-main">{Number(item.prix_livraison || 0).toFixed(2)}</div>
                                             <div className="cell-muted">MAD</div>
+                                        </td>
+                                        <td>
+                                            <div className="actions">
+                                                <button className="icon-button" type="button" onClick={() => openEdit(item)} aria-label="Modifier">
+                                                    <Edit3 size={16} />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
